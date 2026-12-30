@@ -156,6 +156,20 @@ def send_one(page, lead) -> tuple[str, str]:
     return ("sent", "")
 
 
+def wait_for_login(page, timeout=240):
+    """Chat list (#side) visible hone ka wait karta hai = login complete."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        side = page.locator("#side")
+        try:
+            if side.count() > 0 and side.first.is_visible():
+                return True
+        except Exception:
+            pass
+        time.sleep(2)
+    return False
+
+
 def run(args):
     leads = load_leads(args.csv)
     sent = load_sent_numbers()
@@ -185,12 +199,11 @@ def run(args):
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto("https://web.whatsapp.com", wait_until="domcontentloaded")
         print("WhatsApp Web khul gaya. Agar QR dikhe to phone se scan karo.")
-        try:
-            page.locator('div[contenteditable="true"], canvas').first.wait_for(timeout=180_000)
-        except Exception:
+        if not wait_for_login(page):
             ctx.close()
-            sys.exit("ERROR: WhatsApp Web load/login nahi hua (3 min).")
-        time.sleep(5)
+            sys.exit("ERROR: WhatsApp Web login nahi hua (4 min). Browser me QR dekhiye.")
+        print("Login ho gaya. Messages bhejna shuru.")
+        time.sleep(3)
 
         try:
             for i, lead in enumerate(batch, 1):
